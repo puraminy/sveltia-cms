@@ -281,9 +281,11 @@
   );
   const saveLabel = $derived(_(saveLabelKey));
   const toolbarSaveLabel = $derived(
-    workflowActionButtons && (!unpublishedEntry || unpublishedEntry.workflow.status === 'draft')
-      ? _('save_draft')
-      : saveLabel,
+    saveControl.saving
+      ? _('saving')
+      : workflowActionButtons && (!unpublishedEntry || unpublishedEntry.workflow.status === 'draft')
+        ? _('save_draft')
+        : saveLabel,
   );
   // Props shared by the buttons that save the entry
   const saveButtonProps = $derived({
