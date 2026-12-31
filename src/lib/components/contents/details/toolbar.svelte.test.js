@@ -1579,6 +1579,7 @@ describe('Toolbar', () => {
       await renderToolbar();
 
       const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+
       await expect.element(toolbar.getByRole('button', { name: 'Save Draft' })).toBeVisible();
       await expect.element(toolbar.getByRole('button', { name: 'Send for Review' })).toBeVisible();
       await toolbar.getByRole('button', { name: 'Send for Review' }).click();

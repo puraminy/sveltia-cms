@@ -112,6 +112,7 @@ describe('EntryStatusMenu', () => {
       ...entry,
       workflow: { ...entry.workflow, status: 'pending_review' },
     };
+
     vi.mocked(updateWorkflowStatus).mockResolvedValue(reviewEntry);
     allUnpublishedEntries.current = [reviewEntry];
 

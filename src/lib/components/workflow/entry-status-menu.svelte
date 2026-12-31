@@ -84,13 +84,20 @@
         (!contributorRestricted || (status === 'draft' && _status === 'pending_review')),
     ),
   );
+  /**
+   * Get the label for a workflow action button.
+   * @param {WorkflowStatus} _status Target status.
+   * @returns {string} Localized action label.
+   */
   const getActionLabel = (_status) => {
     if (_status === 'pending_review') {
       return _('workflow.send_for_review');
     }
+
     if (_status === 'pending_publish') {
       return _('workflow.mark_as_ready');
     }
+
     return _(WORKFLOW_STATUS_LABELS[_status]);
   };
 
@@ -118,11 +125,13 @@
     // the saved pull request to review. A clean saved draft can use the regular transition below.
     if (newStatus === 'pending_review' && entryDraft.current?.modified && onSubmitDraft) {
       updating = true;
+
       try {
         await onSubmitDraft();
       } finally {
         updating = false;
       }
+
       return;
     }
 

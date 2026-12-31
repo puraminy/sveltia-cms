@@ -23,6 +23,15 @@ import { prefs } from '$lib/services/user/prefs.svelte';
  */
 
 /**
+ * Save attempt waiting for the user to confirm an overwrite.
+ * @typedef {object} SaveConflict
+ * @property {EntryConflict} conflict The change that would be overwritten.
+ * @property {boolean | undefined} skipCI Whether to skip continuous integration.
+ * @property {boolean} publish Whether to publish with the save.
+ * @property {'draft' | 'review' | undefined} workflowIntent Explicit workflow action for the retry.
+ */
+
+/**
  * State of saving the entry draft from the editor toolbar, including the dialogs and the toast that
  * can follow a save, created with {@link createSaveControl}.
  * @typedef {object} SaveControl
@@ -86,7 +95,7 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
   /**
    * Someone else’s change to the entry that the last save attempt would have overwritten, along
    * with the options of that attempt, so the save can be repeated as asked once the user agrees.
-   * @type {{ conflict: EntryConflict, skipCI: boolean | undefined, publish: boolean, workflowIntent: 'draft' | 'review' | undefined } | undefined}
+   * @type {SaveConflict | undefined}
    */
   let saveConflict = $state();
   let showErrorDialog = $state(false);

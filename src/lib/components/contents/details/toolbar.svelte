@@ -28,10 +28,10 @@
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import SaveTemplateDialog from '$lib/components/contents/details/save-template-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
-  import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import PublishEntryButton from '$lib/components/workflow/publish-entry-button.svelte';
   import SaveAndPublishButton from '$lib/components/workflow/save-and-publish-button.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
+  import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import { getAdditions } from '$lib/services/app/additions';
   import { goto, overlayTitle } from '$lib/services/app/navigation';
   import { SAVE_SHORTCUT } from '$lib/services/app/shortcuts';
