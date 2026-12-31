@@ -1532,6 +1532,64 @@ describe('Toolbar', () => {
       expect(openNewTab).toHaveBeenCalledWith(url);
     });
 
+    test('uses separate buttons when a collection opts in', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: 'editorial_workflow',
+        collections: [{ ...postsCollection, workflow_action_buttons: true }],
+      });
+      allUnpublishedEntries.current = [unpublishedEntry];
+
+      await renderExisting();
+
+      const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+
+      await expect.element(toolbar.getByText('Draft', { exact: true })).toBeVisible();
+      await expect.element(toolbar.getByRole('button', { name: 'Save Draft' })).toBeVisible();
+      await expect.element(toolbar.getByRole('button', { name: 'Send for Review' })).toBeVisible();
+      expect(toolbar.getByRole('button', { name: /Status:/ }).elements()).toHaveLength(0);
+    });
+
+    test('keeps an opted-in project as a draft without showing the review prompt', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: 'editorial_workflow',
+        collections: [{ ...postsCollection, workflow_action_buttons: true }],
+      });
+      backendName.current = 'github';
+      allUnpublishedEntries.current = [unpublishedEntry];
+
+      await renderToolbar();
+      await page.getByRole('button', { name: 'Save Draft' }).click();
+
+      await vi.waitFor(() => expect(saveEntry).toHaveBeenCalledOnce());
+      expect(updateWorkflowStatus).not.toHaveBeenCalled();
+      expect(page.getByRole('alertdialog').elements()).toHaveLength(0);
+    });
+
+    test('new opt-in entries can save a draft without prompting or send it through the native review flow', async () => {
+      await initTestConfig({
+        backend: { name: 'github', repo: 'me/site' },
+        publish_mode: 'editorial_workflow',
+        collections: [{ ...postsCollection, workflow_action_buttons: true }],
+      });
+      backendName.current = 'github';
+      allUnpublishedEntries.current = [unpublishedEntry];
+
+      await renderToolbar();
+
+      const toolbar = page.getByRole('toolbar', { name: 'Primary' });
+      await expect.element(toolbar.getByRole('button', { name: 'Save Draft' })).toBeVisible();
+      await expect.element(toolbar.getByRole('button', { name: 'Send for Review' })).toBeVisible();
+      await toolbar.getByRole('button', { name: 'Send for Review' }).click();
+
+      await vi.waitFor(() => expect(saveEntry).toHaveBeenCalledOnce());
+      await vi.waitFor(() =>
+        expect(updateWorkflowStatus).toHaveBeenCalledWith(unpublishedEntry, 'pending_review'),
+      );
+      expect(page.getByRole('alertdialog').elements()).toHaveLength(0);
+    });
+
     test('offers to send a saved draft for review', async () => {
       const { draft } = await renderToolbar();
 

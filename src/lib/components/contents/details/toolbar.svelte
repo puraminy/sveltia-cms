@@ -28,6 +28,7 @@
   import SaveConflictDialog from '$lib/components/contents/details/save-conflict-dialog.svelte';
   import SaveTemplateDialog from '$lib/components/contents/details/save-template-dialog.svelte';
   import EntryStatusMenu from '$lib/components/workflow/entry-status-menu.svelte';
+  import StatusBadge from '$lib/components/workflow/status-badge.svelte';
   import PublishEntryButton from '$lib/components/workflow/publish-entry-button.svelte';
   import SaveAndPublishButton from '$lib/components/workflow/save-and-publish-button.svelte';
   import SaveAndPublishMenuItem from '$lib/components/workflow/save-and-publish-menu-item.svelte';
@@ -185,6 +186,11 @@
       ? getUnpublishedEntryByDraft({ collectionName, fileName, originalEntry })
       : undefined,
   );
+  // This is an opt-in collection setting, so collections without it keep the native status menu.
+  const workflowActionButtons = $derived(
+    collection?.workflow_action_buttons === true && (isNew || !!unpublishedEntry),
+  );
+  const contributorRestricted = $derived(isContributorRestricted());
   // The entry can be published from another view, so the check depends on `allEntries`
   const publishedVersionExists = $derived(checkPublishedVersion(unpublishedEntry));
   const pendingDeletion = $derived(isPendingDeletion(unpublishedEntry));
@@ -203,7 +209,7 @@
         discardsDraft: isDiscardableDraft(unpublishedEntry),
         pendingDeletion,
         readonly,
-        contributorRestricted: isContributorRestricted(),
+        contributorRestricted,
         fork: getForkHead(unpublishedEntry),
         creationDisabled: collectionState.current.creationDisabled,
       }),
@@ -274,6 +280,11 @@
     }),
   );
   const saveLabel = $derived(_(saveLabelKey));
+  const toolbarSaveLabel = $derived(
+    workflowActionButtons && (!unpublishedEntry || unpublishedEntry.workflow.status === 'draft')
+      ? _('save_draft')
+      : saveLabel,
+  );
   // Props shared by the buttons that save the entry
   const saveButtonProps = $derived({
     disabled: controlsDisabled || !modified,
@@ -282,7 +293,7 @@
      * Save the entry.
      */
     onclick: () => {
-      save();
+      save({ workflowIntent: workflowActionButtons ? 'draft' : undefined });
     },
   });
   // The review prompt hands the entry over for review, or marks it ready when there’s no review
@@ -356,7 +367,22 @@
     <additions.ScheduleBadge entry={unpublishedEntry} />
   {/if}
   {#if unpublishedEntry && !locked}
-    <EntryStatusMenu entry={unpublishedEntry} disabled={controlsDisabled} />
+    <EntryStatusMenu
+      entry={unpublishedEntry}
+      disabled={controlsDisabled}
+      actionButtons={workflowActionButtons}
+      {contributorRestricted}
+      onSubmitDraft={() => save({ workflowIntent: 'review' })}
+    />
+  {:else if workflowActionButtons && isNew}
+    <span
+      role="status"
+      aria-label={_('workflow.entry_status_value', {
+        values: { status: _('status.draft') },
+      })}
+    >
+      <StatusBadge status="draft" />
+    </span>
   {/if}
   {#if unpublishedEntry}
     <ReviewButton entry={unpublishedEntry} disabled={controlsDisabled} {modified} />
@@ -421,6 +447,16 @@
         </Menu>
       {/snippet}
     </SplitButton>
+  {:else if workflowActionButtons}
+    <Button {...saveButtonProps} variant="secondary" label={toolbarSaveLabel} />
+    {#if !unpublishedEntry}
+      <Button
+        variant="primary"
+        label={saveControl.saving ? _('saving') : _('workflow.send_for_review')}
+        disabled={controlsDisabled || !modified}
+        onclick={() => save({ workflowIntent: 'review' })}
+      />
+    {/if}
   {:else}
     <Button {...saveButtonProps} variant="primary" label={saveLabel} />
   {/if}

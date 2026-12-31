@@ -71,6 +71,61 @@ describe('EntryStatusMenu', () => {
     );
   });
 
+  test('shows a read-only status and an explicit review action for contributors', async () => {
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(entry);
+
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft(),
+      props: { entry, actionButtons: true, contributorRestricted: true },
+    });
+
+    await expect.element(page.getByText('Draft', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Send for Review' })).toBeVisible();
+    expect(page.getByRole('button', { name: 'Ready' }).elements()).toHaveLength(0);
+    expect(page.getByRole('button', { name: /Status:/ }).elements()).toHaveLength(0);
+
+    await page.getByRole('button', { name: 'Send for Review' }).click();
+
+    await vi.waitFor(() =>
+      expect(updateWorkflowStatus).toHaveBeenCalledWith(entry, 'pending_review', {
+        reviewedHeadSHA: undefined,
+      }),
+    );
+  });
+
+  test('saves edited draft content before submitting it for review', async () => {
+    const onSubmitDraft = vi.fn(async () => true);
+
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft({ draft: { modified: true } }),
+      props: { entry, actionButtons: true, contributorRestricted: true, onSubmitDraft },
+    });
+
+    await page.getByRole('button', { name: 'Send for Review' }).click();
+
+    await vi.waitFor(() => expect(onSubmitDraft).toHaveBeenCalledOnce());
+    expect(updateWorkflowStatus).not.toHaveBeenCalled();
+  });
+
+  test('keeps reviewer stage transitions available as separate actions', async () => {
+    const reviewEntry = {
+      ...entry,
+      workflow: { ...entry.workflow, status: 'pending_review' },
+    };
+    vi.mocked(updateWorkflowStatus).mockResolvedValue(reviewEntry);
+    allUnpublishedEntries.current = [reviewEntry];
+
+    await renderWithDraft(EntryStatusMenu, {
+      draft: createMockDraft(),
+      props: { entry: reviewEntry, actionButtons: true, contributorRestricted: false },
+    });
+
+    await expect.element(page.getByText('In Review', { exact: true })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Draft' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Mark as Ready' })).toBeVisible();
+    expect(page.getByRole('button', { name: /Status:/ }).elements()).toHaveLength(0);
+  });
+
   test('passes the head commit of the version open in the editor as the reviewed one', async () => {
     /**
      * Get the entry with the given head commit on its pull request.

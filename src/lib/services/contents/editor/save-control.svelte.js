@@ -18,6 +18,8 @@ import { prefs } from '$lib/services/user/prefs.svelte';
  * the user has been asked.
  * @property {boolean} [publish] Whether to publish the entry along with the save, bypassing the
  * review.
+ * @property {'draft' | 'review'} [workflowIntent] Whether this save button explicitly keeps the
+ * entry as a draft or sends it to the next review stage. Omitted to preserve the standard prompt.
  */
 
 /**
@@ -84,7 +86,7 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
   /**
    * Someone else’s change to the entry that the last save attempt would have overwritten, along
    * with the options of that attempt, so the save can be repeated as asked once the user agrees.
-   * @type {{ conflict: EntryConflict, skipCI: boolean | undefined, publish: boolean } | undefined}
+   * @type {{ conflict: EntryConflict, skipCI: boolean | undefined, publish: boolean, workflowIntent: 'draft' | 'review' | undefined } | undefined}
    */
   let saveConflict = $state();
   let showErrorDialog = $state(false);
@@ -117,7 +119,12 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
    * @param {SaveOptions} [options] Options.
    * @returns {Promise<boolean>} Whether the entry has been saved.
    */
-  const save = async ({ skipCI = undefined, overwrite = false, publish = false } = {}) => {
+  const save = async ({
+    skipCI = undefined,
+    overwrite = false,
+    publish = false,
+    workflowIntent = undefined,
+  } = {}) => {
     const draft = entryDraft.current;
 
     if (!draft?.collection) {
@@ -136,7 +143,12 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
         skipCI,
         overwrite,
         publish,
-        askForReview,
+        askForReview:
+          workflowIntent === 'draft'
+            ? async () => false
+            : workflowIntent === 'review'
+              ? async () => true
+              : askForReview,
         closeOnSave: isCloseOnSaveEnabled,
       });
 
@@ -167,7 +179,7 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
         showValidationToast = true;
       } else if (outcome.type === 'conflict') {
         // Someone else has changed the entry since it was opened; let the user decide
-        saveConflict = { conflict: outcome.conflict, skipCI, publish };
+        saveConflict = { conflict: outcome.conflict, skipCI, publish, workflowIntent };
         showConflictDialog = true;
       } else if (outcome.type === 'error') {
         showError(outcome.message);
@@ -241,6 +253,11 @@ export const createSaveControl = ({ entryDraft, useWorkflow }) => {
      * @returns {Promise<boolean>} Whether the entry has been saved.
      */
     overwrite: () =>
-      save({ skipCI: saveConflict?.skipCI, overwrite: true, publish: saveConflict?.publish }),
+      save({
+        skipCI: saveConflict?.skipCI,
+        overwrite: true,
+        publish: saveConflict?.publish,
+        workflowIntent: saveConflict?.workflowIntent,
+      }),
   };
 };

@@ -2863,6 +2863,9 @@
  * each option overrides the global one of the same name, and the others are inherited. Default:
  * global `publish_mode` option value. Note that a contributor working on a fork with Open Authoring
  * always goes through Editorial Workflow, regardless of this option.
+ * @property {boolean} [workflow_action_buttons] Whether to show the current Editorial Workflow
+ * status as a badge with separate stage action buttons in the entry toolbar. The default status
+ * menu remains in use when this option is omitted or `false`.
  * @property {boolean} [publish] Whether to show the publishing control UI for Editorial Workflow
  * and Preview Workflow. Default: `true`. Set this to `false` to let editors move an entry through
  * the review stages without being able to publish it themselves. It has no effect unless the

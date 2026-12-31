@@ -197,6 +197,24 @@ describe('createSaveControl', () => {
     expect(() => create().settleReview(true)).not.toThrow();
   });
 
+  it.each(['draft', 'review'])(
+    'should honor an explicit workflow intent: %s',
+    async (workflowIntent) => {
+      const control = create();
+      let answer;
+
+      vi.mocked(saveEntryDraftFlow).mockImplementationOnce(async ({ askForReview }) => {
+        answer = await askForReview('pending_review');
+        return { type: 'skipped' };
+      });
+
+      await control.save({ workflowIntent });
+
+      expect(answer).toBe(workflowIntent === 'review');
+      expect(control.showReviewDialog).toBe(false);
+    },
+  );
+
   it.each([true, false])('should wait for the review prompt answer: %s', async (answer) => {
     const control = create();
     /** @type {boolean | undefined} */

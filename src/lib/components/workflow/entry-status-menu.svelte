@@ -5,7 +5,7 @@
 -->
 <script>
   import { _ } from '@sveltia/i18n';
-  import { Alert, Menu, MenuButton, MenuItemRadio, Toast } from '@sveltia/ui';
+  import { Alert, Button, Menu, MenuButton, MenuItemRadio, Toast } from '@sveltia/ui';
 
   import EntryErrorMessages from '$lib/components/contents/details/editor/entry-error-messages.svelte';
   import StatusBadge from '$lib/components/workflow/status-badge.svelte';
@@ -28,12 +28,21 @@
    * @typedef {object} Props
    * @property {UnpublishedEntry} entry Unpublished entry being edited.
    * @property {boolean} [disabled] Whether to disable the control.
+   * @property {boolean} [actionButtons] Whether to show separate workflow stage action buttons.
+   * @property {boolean} [contributorRestricted] Whether the user is a fork contributor.
+   * @property {() => Promise<boolean>} [onSubmitDraft] Save and submit an edited draft for review.
    */
 
   const entryDraft = getEntryDraftContext();
 
   /** @type {Props} */
-  let { entry, disabled = false } = $props();
+  let {
+    entry,
+    disabled = false,
+    actionButtons = false,
+    contributorRestricted = false,
+    onSubmitDraft,
+  } = $props();
 
   let updating = $state(false);
   let showErrorToast = $state(false);
@@ -68,6 +77,22 @@
   const qualifiedStatusName = $derived(
     _('workflow.entry_status_value', { values: { status: statusName } }),
   );
+  const actionStages = $derived(
+    stages.filter(
+      (_status) =>
+        _status !== status &&
+        (!contributorRestricted || (status === 'draft' && _status === 'pending_review')),
+    ),
+  );
+  const getActionLabel = (_status) => {
+    if (_status === 'pending_review') {
+      return _('workflow.send_for_review');
+    }
+    if (_status === 'pending_publish') {
+      return _('workflow.mark_as_ready');
+    }
+    return _(WORKFLOW_STATUS_LABELS[_status]);
+  };
 
   /**
    * Change the entry’s status, which updates the label and draft state on the pull request. Taking
@@ -86,6 +111,18 @@
       unscheduleStatus = newStatus;
       showUnscheduleDialog = true;
 
+      return;
+    }
+
+    // The explicit project action saves current edits first, then lets the normal save flow move
+    // the saved pull request to review. A clean saved draft can use the regular transition below.
+    if (newStatus === 'pending_review' && entryDraft.current?.modified && onSubmitDraft) {
+      updating = true;
+      try {
+        await onSubmitDraft();
+      } finally {
+        updating = false;
+      }
       return;
     }
 
@@ -146,33 +183,49 @@
     <StatusBadge {status} />
   </span>
 {:else}
-  <MenuButton
-    variant="ghost"
-    label={updating
-      ? _('workflow.changing_status')
-      : env.isLargeScreen
-        ? qualifiedStatusName
-        : statusName}
-    disabled={disabled || updating}
-    popupPosition="bottom-right"
-    aria-label={updating ? _('workflow.changing_status') : qualifiedStatusName}
-  >
-    {#snippet popup()}
-      <Menu ariaLabel={_('workflow.change_entry_status')}>
-        {#key itemsVersion}
-          {#each stages as _status (_status)}
-            <MenuItemRadio
-              label={_(WORKFLOW_STATUS_LABELS[_status])}
-              checked={_status === status}
-              onChange={() => {
-                changeStatus(_status);
-              }}
-            />
-          {/each}
-        {/key}
-      </Menu>
-    {/snippet}
-  </MenuButton>
+  {#if actionButtons}
+    <div class="workflow-actions" role="group" aria-label={_('workflow.change_entry_status')}>
+      <span role="status" class="badge" aria-label={qualifiedStatusName}>
+        <StatusBadge {status} />
+      </span>
+      {#each actionStages as _status (_status)}
+        <Button
+          variant={stages.indexOf(_status) > stages.indexOf(status) ? 'primary' : 'secondary'}
+          label={updating ? _('workflow.changing_status') : getActionLabel(_status)}
+          disabled={disabled || updating}
+          onclick={() => changeStatus(_status)}
+        />
+      {/each}
+    </div>
+  {:else}
+    <MenuButton
+      variant="ghost"
+      label={updating
+        ? _('workflow.changing_status')
+        : env.isLargeScreen
+          ? qualifiedStatusName
+          : statusName}
+      disabled={disabled || updating}
+      popupPosition="bottom-right"
+      aria-label={updating ? _('workflow.changing_status') : qualifiedStatusName}
+    >
+      {#snippet popup()}
+        <Menu ariaLabel={_('workflow.change_entry_status')}>
+          {#key itemsVersion}
+            {#each stages as _status (_status)}
+              <MenuItemRadio
+                label={_(WORKFLOW_STATUS_LABELS[_status])}
+                checked={_status === status}
+                onChange={() => {
+                  changeStatus(_status);
+                }}
+              />
+            {/each}
+          {/key}
+        </Menu>
+      {/snippet}
+    </MenuButton>
+  {/if}
 {/if}
 
 <UnscheduleDialog
@@ -199,9 +252,23 @@
 </Toast>
 
 <style>
+  .workflow-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
   .badge {
     display: inline-flex;
     flex: none;
     margin-inline: 8px;
+  }
+
+  @media (max-width: 40rem) {
+    .workflow-actions {
+      gap: 4px;
+      flex-wrap: wrap;
+    }
   }
 </style>
